@@ -9,6 +9,8 @@
 :root{--bg:#fafaf8;--white:#fff;--border:#e8e6e1;--border-focus:#b5a898;--text:#2c2825;--muted:#9a9189;--soft:#f2f0ec;
 --accent:#f77e9d;--accent-dark:#d45f7f;--accent-bg:#fef0f4;--accent-border:rgba(247,126,157,.35);
 --shadow-sm:0 1px 3px rgba(44,40,37,.08),0 4px 16px rgba(44,40,37,.04);--shadow-md:0 2px 8px rgba(44,40,37,.1),0 8px 24px rgba(44,40,37,.06);--radius:8px}
+@font-face{font-family:'CM Math';font-style:italic;src:url('https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/fonts/KaTeX_Math-Italic.woff2') format('woff2')}
+.pi{font-family:'CM Math','STIX Two Text','Times New Roman',serif;font-style:italic;font-size:1.12em}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column}
 header{background:var(--white);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;gap:12px;flex-shrink:0}
@@ -58,9 +60,6 @@ code{background:var(--accent-bg);color:var(--accent-dark);border:1px solid var(-
   <div class="toggle-group" style="grid-template-columns:repeat(4,1fr)" id="quick"></div>
   <p class="hint" style="margin-top:10px">Or drag anywhere on the circle to move the point.</p>
  </div>
- <div class="panel"><div class="panel-title">Snap angle to</div>
-  <div class="toggle-group" style="grid-template-columns:repeat(4,1fr)" id="snap"></div>
- </div>
  <div class="panel"><div class="panel-title">Circle</div>
   <div class="field"><label>Radius <b id="rO"></b></label><input type="range" id="r" min="1" max="10" step="0.5" value="5"></div>
   <label class="chk" style="margin-top:14px"><input type="checkbox" id="wk"> Show workings</label>
@@ -81,14 +80,13 @@ code{background:var(--accent-bg);color:var(--accent-dark);border:1px solid var(-
 <script>
 const $=id=>document.getElementById(id),TAU=Math.PI*2;
 const cv=$('cv'),ctx=cv.getContext('2d');
-let W=800,H=400,theta=Math.PI/3,step=1,drag=false;
+let W=800,H=400,theta=1,drag=false;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const fr=(n,d)=>'<span class="fr"><span>'+n+'</span><span>'+d+'</span></span>';
 [30,45,60,90,120,180,270,360].forEach(d=>{const b=document.createElement('button');b.className='toggle-btn';b.textContent=d+'°';
  b.onclick=()=>{theta=d*Math.PI/180};$('quick').appendChild(b)});
-[['Free',1],['15°',15],['30°',30],['45°',45]].forEach(([n,v],i)=>{const b=document.createElement('button');b.className='toggle-btn'+(i?'':' on');b.textContent=n;
- b.onclick=()=>{step=v;document.querySelectorAll('#snap button').forEach(x=>x.classList.toggle('on',x===b));theta=snapA(theta)};$('snap').appendChild(b)});
-function snapA(a){const s=step*Math.PI/180;return Math.min(TAU,Math.max(0,Math.round(a/s)*s))}
+function snapA(a){a=Math.min(TAU,Math.max(0,a));const k=Math.round(a);if(k<=6&&Math.abs(a-k)<0.03)return k;
+ const q=Math.PI/180;return Math.min(TAU,Math.round(a/q)*q)}
 $('wk').onchange=()=>$('wcard').style.display=$('wk').checked?'':'none';
 
 function size(){const dpr=window.devicePixelRatio||1,c=$('cc');W=c.clientWidth-24;H=c.clientHeight-24;if(W<50||H<50)return;
@@ -102,6 +100,10 @@ cv.addEventListener('pointerdown',e=>{drag=true;cv.setPointerCapture(e.pointerId
 cv.addEventListener('pointermove',e=>{if(drag)move(e)});
 ['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>drag=false));
 
+function mixed(txt,x,y,font,px){const parts=txt.split(/(π)/).filter(Boolean),pf='italic '+Math.round(px*1.15)+'px "CM Math","STIX Two Text","Times New Roman",serif';
+ const wd=parts.map(p=>{ctx.font=p==='π'?pf:font;return ctx.measureText(p).width}),tot=wd.reduce((a,b)=>a+b,0);
+ const al=ctx.textAlign;ctx.textAlign='left';let cx=x-tot/2;parts.forEach((p,i)=>{ctx.font=p==='π'?pf:font;ctx.fillText(p,cx,y);cx+=wd[i]});ctx.textAlign=al}
+if(document.fonts)document.fonts.load('italic 16px "CM Math"');
 function frame(){
  const cx=W/2,cy=H/2,R=Math.max(60,Math.min(W/2-84,H/2-64)),marks=true;
  const P=(a,r)=>[cx+Math.cos(a)*r,cy-Math.sin(a)*r];
@@ -118,12 +120,6 @@ function frame(){
   for(let k=0;k<n;k++){const a2=Math.min(k+1,e);if(a2<=k)break;ctx.strokeStyle=k%2?'#f77e9d':'#d45f7f';ctx.beginPath();ctx.arc(cx,cy,R,-k,-a2,true);ctx.stroke()}
   if(head){ctx.fillStyle=(n-1)%2?'#f77e9d':'#d45f7f';const [tx,ty]=P(theta-11/R,R),ba=theta-26/R,[bx,by]=P(ba,R),nx=Math.cos(ba),ny=-Math.sin(ba);
    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(bx+9*nx,by+9*ny);ctx.lineTo(bx-9*nx,by-9*ny);ctx.closePath();ctx.fill()}}
- if(marks){ctx.font='600 12px "DM Sans",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let k=0;k<=Math.floor(theta+1e-9)&&k<=6;k++){const [x,y]=P(k,R);ctx.fillStyle='#fff';ctx.strokeStyle='#d45f7f';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,4.5,0,TAU);ctx.fill();ctx.stroke();
-   if(k){const [lx,ly]=P(k,R+20);ctx.fillStyle='#d45f7f';ctx.fillText(k+' rad',lx,ly)}}}
- // arc length label
- if(theta>0.08){const [sx,sy]=P(theta/2,R-30);ctx.fillStyle='#d45f7f';ctx.font='italic 500 15px "DM Serif Display",serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('s',sx,sy)}
  // radii
  const [px,py]=P(theta,R);
  ctx.lineWidth=2;ctx.strokeStyle='#9a9189';ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+R,cy);ctx.stroke();
@@ -136,10 +132,17 @@ function frame(){
  // handle
  ctx.save();ctx.shadowColor='rgba(44,40,37,.3)';ctx.shadowBlur=8;ctx.fillStyle='#d45f7f';ctx.beginPath();ctx.arc(px,py,12,0,TAU);ctx.fill();ctx.restore();
  ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py,12,0,TAU);ctx.stroke();
+ // radian marks (drawn in front of the handle)
+ if(marks){ctx.font='600 12px "DM Sans",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let k=0;k<=Math.floor(theta+1e-9)&&k<=6;k++){const [x,y]=P(k,R);ctx.fillStyle='#fff';ctx.strokeStyle='#d45f7f';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,5.5,0,TAU);ctx.fill();ctx.stroke();
+   if(k){const [lx,ly]=P(k,R+20);ctx.fillStyle='#d45f7f';ctx.fillText(k+' rad',lx,ly)}}}
+ // arc length label
+ if(theta>0.08){const [sx,sy]=P(theta/2,R-30);ctx.fillStyle='#d45f7f';ctx.font='italic 500 15px "DM Serif Display",serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('s',sx,sy)}
  // axis labels
  const L=marks?44:36;ctx.textAlign='center';
  [['0 = 2π','0° = 360°',0],['π/2','90°',Math.PI/2],['π','180°',Math.PI],['3π/2','270°',3*Math.PI/2]].forEach(([a,b,ang])=>{
-  const [x,y]=P(ang,R+L),dy=ang===Math.PI/2?-6:ang===3*Math.PI/2?6:0;ctx.textBaseline='bottom';ctx.fillStyle='#2c2825';ctx.font='500 14px "DM Sans",sans-serif';ctx.fillText(a,x,y+dy);
+  const [x,y]=P(ang,R+L),dy=ang===Math.PI/2?-6:ang===3*Math.PI/2?6:0;ctx.textBaseline='bottom';ctx.fillStyle='#2c2825';mixed(a,x,y+dy,'500 14px "DM Sans",sans-serif',14);
   ctx.textBaseline='top';ctx.fillStyle='#9a9189';ctx.font='500 12px "DM Sans",sans-serif';ctx.fillText(b,x,y+dy+1)});
  // legend
  {const rr=+$('r').value,ss=theta*rr,x0=14,y0=14,rows=[['#d45f7f','s','arc length',ss.toFixed(2)+' cm'],['#9a9189','r','radius',rr+' cm']];
@@ -149,9 +152,9 @@ function frame(){
    ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=c;ctx.font='italic 500 15px "DM Serif Display",serif';ctx.fillText(sym,x0+44,y);
    ctx.fillStyle='#2c2825';ctx.font='500 13px "DM Sans",sans-serif';ctx.fillText(name,x0+60,y);ctx.fillStyle='#9a9189';ctx.textAlign='right';ctx.fillText(val,x0+w-12,y)})}
  // readouts
- const deg=Math.round(theta*180/Math.PI),r=+$('r').value,s=theta*r;
+ const dr=theta*180/Math.PI,deg=Math.abs(dr-Math.round(dr))<1e-6?Math.round(dr):+dr.toFixed(1),r=+$('r').value,s=theta*r;
  $('rO').textContent=r+' cm';$('sD').textContent=deg+'°';$('sR').textContent=theta.toFixed(3)+' rad';
- if($('wk').checked){const h='<div class="wk"><span class="tag">Degrees to radians</span><div class="eq">θ = '+deg+' × '+fr('π','180')+' = <code>'+theta.toFixed(3)+' rad</code></div></div>'+
+ if($('wk').checked){const h='<div class="wk"><span class="tag">Degrees to radians</span><div class="eq">θ = '+deg+' × '+fr('<span class="pi">π</span>','180')+' = <code>'+theta.toFixed(3)+' rad</code></div></div>'+
   '<div class="wk"><span class="tag">Arc length and angle</span><div class="eq">θ = '+fr('arc length','radius')+' = '+fr('s','r')+' = '+fr(s.toFixed(2),r)+' = <code>'+theta.toFixed(3)+' rad</code></div></div>';
   if(h!==frame.h){$('work').innerHTML=h;frame.h=h}}
  requestAnimationFrame(frame)}
